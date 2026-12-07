@@ -1,8 +1,20 @@
+# Installed from dev-skills (skills/github/pages-publish.md). Don't edit this
+# copy: change it in dev-skills, then reinstall with `dev-skills github pages`.
+# Check this copy with `dev-skills github pages --check`.
+#
+# Publishes the site to GitHub Pages on every push to main. Everything that
+# differs between repositories comes from `package.json`, so this file is
+# the same everywhere:
+#
+# - the Node version is the `volta.node` pin;
+# - `npm run build:pages` builds the site;
+# - `gh-pages.dir` names the folder the build writes the site to, `_site`
+#   when it isn't set. The upload step reads the site from that folder.
 name: Publish to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -12,38 +24,56 @@ permissions:
 
 concurrency:
   group: "pages"
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  publish-to-github-pages:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build site
+        run: npm run build:pages
+
+      - name: Find the site folder
+        id: site
+        run: |
+          node --eval '
+            const dir = require("./package.json")["gh-pages"]?.dir ?? "_site";
+            require("node:fs").appendFileSync(
+              process.env.GITHUB_OUTPUT, `dir=${dir}\n`,
+            );
+          '
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ steps.site.outputs.dir }}
+
+  # Deploy runs in its own job, not as a step after the upload. In one job,
+  # `deploy-pages` can look up the artifact before the artifact API lists it
+  # and fail with "No artifacts named github-pages". A separate job starts
+  # only after the build job ends, which gives the listing time to catch up.
+  deploy:
+    needs: build
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-
-      - name: Install dependencies
-        run: npm install
-
-      - name: Build site
-        run: npm run build
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v4
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: "./dist"
-
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

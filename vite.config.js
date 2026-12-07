@@ -3,7 +3,13 @@ import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
 
-export default defineConfig({
+// `npm run build:pages` builds in "pages" mode, into the folder the GitHub
+// Pages workflow uploads: `gh-pages.dir` in package.json, the same setting the
+// workflow reads, or `_site` when unset. Other builds keep using `dist`.
+const packageJson = JSON.parse(readFileSync(resolve("package.json"), "utf8"));
+const siteFolder = packageJson["gh-pages"]?.dir ?? "_site";
+
+export default defineConfig(({ mode }) => ({
   plugins: [
     inlineUnicodeData(),
     viteSingleFile({
@@ -11,6 +17,7 @@ export default defineConfig({
     }),
   ],
   build: {
+    outDir: mode === "pages" ? siteFolder : "dist",
     target: "esnext",
     cssTarget: "esnext",
     minify: false,
@@ -21,7 +28,7 @@ export default defineConfig({
       },
     },
   },
-});
+}));
 
 function inlineUnicodeData() {
   const dataFile = resolve("data/unicode-data.tsv");
