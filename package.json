@@ -7,8 +7,12 @@
     "fonts": "node scripts/build-fonts.js",
     "dev": "vite",
     "build": "vite build",
+    "build:pages": "vite build --mode pages",
     "build:watch": "vite build --watch",
     "preview": "vite preview --port 4173"
+  },
+  "volta": {
+    "node": "24.22.3"
   },
   "devDependencies": {
     "playwright": "^1.59.1",
